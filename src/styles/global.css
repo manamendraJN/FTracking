@@ -111,6 +111,8 @@ a { color: inherit; text-decoration: none; }
 .calendar-setup details ol { margin-bottom:0; }
 .calendar-events-actions { display:flex;align-items:center;gap:12px; }
 .google-event-source { justify-self:start;padding:4px 7px;border-radius:5px;background:#edf4ff;color:#416b9d;font-size:8px;font-weight:650;white-space:nowrap; }
+.week-event.google-calendar-week-event { border-left-color:#4285f4;background:#edf3ff; }
+.week-event.google-calendar-week-event strong { color:#3b5f91; }
 .calendar-sync-errors { display:grid;gap:8px;margin:0 15px 14px;padding:12px;border:1px solid #f2d4cd;border-radius:7px;background:#fff9f7;color:#974a3e;font-size:9px; }
 .calendar-sync-errors>strong { font-size:10px; }
 .calendar-sync-error { display:grid;gap:3px;padding-top:7px;border-top:1px solid #f4e4e0; }
