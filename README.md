@@ -46,6 +46,10 @@ The five manual files create the tables, row-level security policies, user defau
 - If an earlier schema query failed or was cut off, the database may have only some tables or old table definitions. `CREATE TABLE IF NOT EXISTS` does not repair an existing table with missing columns or constraints. Keep the current project intact and inspect the actual database error before applying a repair. For a clean setup, create a second Supabase project and follow the new-project steps above.
 - Apply only new numbered migrations when updating a working database. Do not replay the base chunks against an existing installation.
 
+### Clear one personal workspace and keep its login
+
+Open **SQL Editor** and run `supabase/manual/06-clear-personal-data.sql`. It deletes the records and personal configuration for the single FTracking profile, resets profile preferences to defaults, and keeps the Auth login and database schema. The script stops without deleting anything if it finds anything other than exactly one profile.
+
 ## 4. Create your personal login
 
 The app currently has sign-in but no public sign-up page.
