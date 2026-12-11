@@ -1,0 +1,55 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import Dashboard from '@/components/Dashboard';
+import { createSupabaseServerClient } from '@/lib/supabase';
+import { trackedMinutes } from '@/services/work-time';
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request);
+let records = { attendance: null as { work_date:string; checked_in_at: string; checked_out_at: string | null } | null, tasks: [] as Array<{ id:string; title:string; status:string; priority:string; due_date:string|null }>, schedules: [] as Array<{ id:string; title:string; starts_at:string; ends_at:string; category:string|null }>, month: { attendanceMinutes: 0, completedWorkdays: 0, todayAlreadyCounted: false, taskMinutes: 0, netSalary: null as number|null, received: 0, outstanding: 0, income: 0, expenses: 0, savings: 0 }, currency: 'LKR' };
+let connected = false;
+if (supabase) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return Astro.redirect('/login');
+  if (user) {
+    connected = true;
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const monthStart = `${day.slice(0,7)}-01`;
+    const monthEnd = new Date(new Date(`${monthStart}T00:00:00+05:30`).getTime() + 35 * 86400000);
+    const nextMonthStart = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Colombo', year:'numeric', month:'2-digit' }).format(monthEnd) + '-01';
+    const monthStartIso = `${monthStart}T00:00:00+05:30`;
+    const nextMonthIso = `${nextMonthStart}T00:00:00+05:30`;
+    const [attendance, openAttendance, tasks, schedules, monthAttendance, timeEntries, salaryRecords, transactions, profile] = await Promise.all([
+      supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at').eq('user_id', user.id).eq('work_date', day).order('checked_in_at',{ascending:false}).limit(1).maybeSingle(),
+      supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at').eq('user_id',user.id).is('checked_out_at',null).order('checked_in_at',{ascending:false}).limit(1).maybeSingle(),
+      supabase.from('tasks').select('id,title,status,priority,due_date').eq('user_id',user.id).not('status','in','("completed","cancelled")').order('due_date',{ascending:true}).limit(5),
+      supabase.from('work_schedules').select('id,title,starts_at,ends_at,category:work_categories(name)').eq('user_id',user.id).gte('starts_at',`${day}T00:00:00`).lt('starts_at',`${day}T23:59:59`).order('starts_at').limit(4),
+      supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at,attendance_breaks(started_at,ended_at)').eq('user_id',user.id).gte('work_date',monthStart).lt('work_date',nextMonthStart),
+      supabase.from('task_time_entries').select('duration_minutes,started_at,ended_at').eq('user_id',user.id).gte('entry_date',monthStart).lt('entry_date',nextMonthStart),
+      supabase.from('salary_records').select('net_amount,salary_payments(amount,status)').eq('user_id',user.id).gte('period_start',monthStart).lt('period_start',nextMonthStart),
+      supabase.from('financial_transactions').select('amount,transaction_type').eq('user_id',user.id).eq('status','confirmed').gte('occurred_at',monthStartIso).lt('occurred_at',nextMonthIso),
+      supabase.from('profiles').select('currency').eq('id',user.id).maybeSingle(),
+    ]);
+    const attendanceMinutes = (monthAttendance.data ?? []).reduce((total: number, row: any) => {
+      if (!row.checked_out_at) return total;
+      const raw = Math.max(0, new Date(row.checked_out_at).getTime() - new Date(row.checked_in_at).getTime()) / 60000;
+      const breaks = (row.attendance_breaks ?? []).reduce((subtotal:number,b:any) => subtotal + (b.ended_at ? Math.max(0,new Date(b.ended_at).getTime()-new Date(b.started_at).getTime())/60000 : 0),0);
+      return total + Math.max(0, raw-breaks);
+    },0);
+    const completedWorkdays = new Set((monthAttendance.data ?? []).filter((row:any)=>Boolean(row.checked_out_at)).map((row:any)=>row.work_date)).size;
+    const todayAlreadyCounted = (monthAttendance.data ?? []).some((row:any)=>row.work_date===day&&Boolean(row.checked_out_at));
+    const salaryData = salaryRecords.data ?? [];
+    const netSalary = salaryData.reduce((sum:number,row:any)=>sum+Number(row.net_amount),0);
+    const received = salaryData.reduce((sum:number,row:any)=>sum+(row.salary_payments??[]).filter((p:any)=>p.status==='confirmed').reduce((s:number,p:any)=>s+Number(p.amount),0),0);
+    const transactionData = transactions.data ?? [];
+    records = { attendance: openAttendance.data ?? attendance.data, tasks: tasks.data ?? [], schedules: (schedules.data ?? []).map((s:any)=>({...s,category:s.category?.name ?? null})), currency: profile.data?.currency ?? 'LKR', month: {
+      attendanceMinutes, completedWorkdays, todayAlreadyCounted, taskMinutes: trackedMinutes(timeEntries.data ?? []),
+      netSalary: salaryData.length ? netSalary : null, received, outstanding: Math.max(0,netSalary-received),
+      income: transactionData.filter((t:any)=>t.transaction_type==='income').reduce((s:number,t:any)=>s+Number(t.amount),0),
+      expenses: transactionData.filter((t:any)=>t.transaction_type==='expense').reduce((s:number,t:any)=>s+Number(t.amount),0),
+      savings: transactionData.filter((t:any)=>t.transaction_type==='deposit').reduce((s:number,t:any)=>s+Number(t.amount),0),
+    } };
+  }
+}
+---
+<AppLayout title="Overview · FTracking" section="Overview">
+  <Dashboard client:load data={{...records, connected}} />
+</AppLayout>

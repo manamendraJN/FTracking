@@ -1,0 +1,26 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import NotificationsPanel from '@/components/NotificationsPanel';
+import {createSupabaseServerClient} from '@/lib/supabase';
+const supabase=createSupabaseServerClient(Astro.cookies,Astro.request);
+let items:Array<any>=[];let enabled=false;
+if(supabase){const {data:{user}}=await supabase.auth.getUser();if(!user)return Astro.redirect('/login');enabled=true;const now=new Date();const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);const [y,m,d]=localDay.split('-').map(Number);const from=`${localDay}T00:00:00+05:30`;const to=new Date(Date.UTC(y!,m!-1,d!+8)).toISOString();const [saved,tasks,schedules,attendance,records,prefs]=await Promise.all([
+ supabase.from('notifications').select('id,kind,title,body,read_at,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100),
+ supabase.from('tasks').select('id,title,due_date,status').eq('user_id',user.id).not('status','in','("completed","cancelled")').lte('due_date',localDay).order('due_date').limit(25),
+ supabase.from('work_schedules').select('id,title,starts_at,status').eq('user_id',user.id).gte('starts_at',from).lt('starts_at',to).not('status','in','("cancelled","completed")').order('starts_at').limit(25),
+ supabase.from('attendance_records').select('id,checked_in_at').eq('user_id',user.id).is('checked_out_at',null).limit(1).maybeSingle(),
+ supabase.from('salary_records').select('id,period_start,net_amount,salary_payments(amount,status)').eq('user_id',user.id).limit(25),
+ supabase.from('user_settings').select('preferences').eq('user_id',user.id).maybeSingle(),
+]);
+const notificationPrefs=prefs.data?.preferences?.notifications??{};const generated=[] as any[];
+if(notificationPrefs.task_deadlines!==false)(tasks.data??[]).forEach((t:any)=>generated.push({id:`task-${t.id}`,kind:'task_deadline',title:t.due_date<localDay?'Overdue task':'Task due today',body:t.title,read_at:null,created_at:now.toISOString(),href:'/tasks',generated:true}));
+if(notificationPrefs.schedule_reminders!==false)(schedules.data??[]).forEach((s:any)=>generated.push({id:`schedule-${s.id}`,kind:'schedule_reminder',title:'Upcoming work schedule',body:`${s.title} · ${new Date(s.starts_at).toLocaleString('en-LK',{timeZone:'Asia/Colombo'})}`,read_at:null,created_at:s.starts_at,href:'/schedule',generated:true}));
+if(attendance.data&&notificationPrefs.attendance_reminders!==false)generated.push({id:`attendance-${attendance.data.id}`,kind:'attendance_reminder',title:'Attendance session is still open',body:'Check out when your work session is complete.',read_at:null,created_at:attendance.data.checked_in_at,href:'/attendance',generated:true});
+if(notificationPrefs.salary_reminders!==false){const outstanding=(records.data??[]).reduce((sum:number,r:any)=>sum+Math.max(0,Number(r.net_amount)-(r.salary_payments??[]).filter((p:any)=>p.status==='confirmed').reduce((s:number,p:any)=>s+Number(p.amount),0)),0);if(outstanding>0)generated.push({id:'salary-outstanding',kind:'salary_reminder',title:'Salary payment outstanding',body:`${outstanding.toFixed(2)} remains outstanding across recorded pay periods.`,read_at:null,created_at:now.toISOString(),href:'/salary',generated:true});}
+const preferenceForKind:Record<string,string>={leave_update:'leave_updates',salary_payment:'salary_reminders',calendar_error:'calendar_errors'};
+const savedItems=(saved.data??[]).filter((item:any)=>{const preference=preferenceForKind[item.kind];return !preference||notificationPrefs[preference]!==false;}).map((x:any)=>({...x,generated:false}));
+items=[...generated,...savedItems].sort((a,b)=>b.created_at.localeCompare(a.created_at));}
+---
+<AppLayout title="Notifications · FTracking" section="Notifications">
+ <NotificationsPanel client:load items={items} enabled={enabled}/>
+</AppLayout>

@@ -1,0 +1,16 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import SalaryPanel from '@/components/SalaryPanel';
+import {createSupabaseServerClient} from '@/lib/supabase';
+const supabase=createSupabaseServerClient(Astro.cookies,Astro.request);
+let profiles:Array<any>=[];let allowances:Array<any>=[];let deductions:Array<any>=[];let records:Array<any>=[];let enabled=false;
+if(supabase){const {data:{user}}=await supabase.auth.getUser();if(!user)return Astro.redirect('/login');enabled=true;const [p,a,d,r]=await Promise.all([
+ supabase.from('salary_profiles').select('id,name,method,payment_frequency,currency,base_amount,working_days_per_month,standard_hours,effective_from,effective_to,settings').eq('user_id',user.id).order('effective_from',{ascending:false}),
+ supabase.from('salary_allowances').select('id,salary_profile_id,name,amount,frequency,is_taxable,effective_from,effective_to').eq('user_id',user.id).order('effective_from',{ascending:false}),
+ supabase.from('salary_deductions').select('id,salary_profile_id,name,amount,method,effective_from,effective_to').eq('user_id',user.id).order('effective_from',{ascending:false}),
+ supabase.from('salary_records').select('id,salary_profile_id,period_start,period_end,currency,basic_amount,allowances_amount,overtime_amount,deductions_amount,gross_amount,net_amount,calculation_snapshot,status,finalized_at,salary_payments(id,salary_record_id,amount,paid_at,status,reference,notes)').eq('user_id',user.id).order('period_start',{ascending:false}).limit(100),
+]);profiles=p.data??[];allowances=a.data??[];deductions=d.data??[];records=(r.data??[]).map((row:any)=>({...row,salary_payments:row.salary_payments??[]}));}
+---
+<AppLayout title="Salary · FTracking" section="Salary & payments">
+ <SalaryPanel client:load profiles={profiles} allowances={allowances} deductions={deductions} records={records} enabled={enabled}/>
+</AppLayout>

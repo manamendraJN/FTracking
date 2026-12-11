@@ -1,0 +1,26 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import TasksPanel from '@/components/TasksPanel';
+import { createSupabaseServerClient } from '@/lib/supabase';
+const supabase = createSupabaseServerClient(Astro.cookies, Astro.request);
+let tasks: Array<{id:string;title:string;description:string|null;status:string;priority:string;due_date:string|null;project_id:string|null;estimated_minutes:number|null}> = [];
+let projects: Array<{id:string;name:string;status:string}> = [];
+let entries: Array<{id:string;task_id:string|null;project_id:string|null;duration_minutes:number;started_at:string|null;ended_at:string|null}> = [];
+let activeTimer: {id:string;task_id:string|null;project_id:string|null;duration_minutes:number;started_at:string|null;ended_at:string|null}|null = null;
+let enabled = false;
+if (supabase) {
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user)return Astro.redirect('/login');
+  enabled=true;
+  const [taskRows,projectRows,timeRows,activeRow]=await Promise.all([
+    supabase.from('tasks').select('id,title,description,status,priority,due_date,project_id,estimated_minutes').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100),
+    supabase.from('projects').select('id,name,status').eq('user_id',user.id).order('name'),
+    supabase.from('task_time_entries').select('id,task_id,project_id,duration_minutes,started_at,ended_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(2000),
+    supabase.from('task_time_entries').select('id,task_id,project_id,duration_minutes,started_at,ended_at').eq('user_id',user.id).not('started_at','is',null).is('ended_at',null).maybeSingle(),
+  ]);
+  tasks=taskRows.data??[];projects=projectRows.data??[];entries=timeRows.data??[];activeTimer=activeRow.data;
+}
+---
+<AppLayout title="Tasks · FTracking" section="Tasks & projects">
+  <TasksPanel client:load tasks={tasks} projects={projects} entries={entries} activeTimer={activeTimer} enabled={enabled}/>
+</AppLayout>

@@ -1,0 +1,22 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import ReportsPanel from '@/components/ReportsPanel';
+import {createSupabaseServerClient} from '@/lib/supabase';
+import {trackedMinutes} from '@/services/work-time';
+const supabase=createSupabaseServerClient(Astro.cookies,Astro.request);
+let summary:any={days:0,attendanceMinutes:0,taskMinutes:0,netSalary:0,received:0,expenses:0,leaveDays:0,currency:'LKR'};let ready=false;let userId='';let year=new Date().getFullYear();
+if(supabase){const {data:{user}}=await supabase.auth.getUser();if(!user)return Astro.redirect('/login');ready=true;userId=user.id;const start=`${year}-01-01`,end=`${year+1}-01-01`;const [a,t,s,transactions,leave,profile]=await Promise.all([
+ supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at,attendance_breaks(started_at,ended_at)').eq('user_id',user.id).gte('work_date',start).lt('work_date',end),
+ supabase.from('task_time_entries').select('duration_minutes,started_at,ended_at').eq('user_id',user.id).gte('entry_date',start).lt('entry_date',end),
+ supabase.from('salary_records').select('net_amount,salary_payments(amount,status)').eq('user_id',user.id).gte('period_start',start).lt('period_start',end),
+ supabase.from('financial_transactions').select('amount,transaction_type').eq('user_id',user.id).eq('status','confirmed').gte('occurred_at',`${start}T00:00:00+05:30`).lt('occurred_at',`${end}T00:00:00+05:30`),
+ supabase.from('leave_applications').select('requested_days,status').eq('user_id',user.id).gte('start_date',start).lt('start_date',end),
+ supabase.from('profiles').select('currency').eq('id',user.id).maybeSingle(),
+]);
+const attendanceMinutes=(a.data??[]).reduce((sum:number,r:any)=>{if(!r.checked_out_at)return sum;const raw=(new Date(r.checked_out_at).getTime()-new Date(r.checked_in_at).getTime())/60000;const breaks=(r.attendance_breaks??[]).reduce((s:number,b:any)=>s+(b.ended_at?(new Date(b.ended_at).getTime()-new Date(b.started_at).getTime())/60000:0),0);return sum+Math.max(0,raw-breaks);},0);
+const netSalary=(s.data??[]).reduce((sum:number,r:any)=>sum+Number(r.net_amount),0);const received=(s.data??[]).reduce((sum:number,r:any)=>sum+(r.salary_payments??[]).filter((x:any)=>x.status==='confirmed').reduce((n:number,x:any)=>n+Number(x.amount),0),0);
+summary={days:new Set((a.data??[]).map((x:any)=>x.work_date)).size,attendanceMinutes,taskMinutes:trackedMinutes(t.data??[]),netSalary,received,expenses:(transactions.data??[]).filter((x:any)=>x.transaction_type==='expense').reduce((s:number,x:any)=>s+Number(x.amount),0),leaveDays:(leave.data??[]).filter((x:any)=>x.status==='approved').reduce((s:number,x:any)=>s+Number(x.requested_days),0),currency:profile.data?.currency??'LKR'};}
+---
+<AppLayout title="Reports · FTracking" section="Reports">
+ <ReportsPanel client:load summary={summary} year={year} ready={ready} userId={userId}/>
+</AppLayout>

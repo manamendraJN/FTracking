@@ -1,0 +1,23 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import AnalyticsPanel from '@/components/AnalyticsPanel';
+import {createSupabaseServerClient} from '@/lib/supabase';
+import {trackedMinutes} from '@/services/work-time';
+const supabase=createSupabaseServerClient(Astro.cookies,Astro.request);
+const year=new Date().getFullYear();const start=`${year}-01-01`;const end=`${year+1}-01-01`;
+const months=Array.from({length:12},(_,i)=>({month:i+1,attendance:0,task:0,income:0,expenses:0,salary:0,received:0}));let currency='LKR';let enabled=false;
+if(supabase){const {data:{user}}=await supabase.auth.getUser();if(!user)return Astro.redirect('/login');enabled=true;const [a,t,f,s,p]=await Promise.all([
+ supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at,attendance_breaks(started_at,ended_at)').eq('user_id',user.id).gte('work_date',start).lt('work_date',end),
+ supabase.from('task_time_entries').select('entry_date,duration_minutes,started_at,ended_at').eq('user_id',user.id).gte('entry_date',start).lt('entry_date',end),
+ supabase.from('financial_transactions').select('occurred_at,amount,transaction_type').eq('user_id',user.id).eq('status','confirmed').gte('occurred_at',`${start}T00:00:00+05:30`).lt('occurred_at',`${end}T00:00:00+05:30`),
+ supabase.from('salary_records').select('period_start,net_amount,salary_payments(amount,status)').eq('user_id',user.id).gte('period_start',start).lt('period_start',end),
+ supabase.from('profiles').select('currency').eq('id',user.id).maybeSingle(),
+]);currency=p.data?.currency??'LKR';
+for(const row of a.data??[]){if(!row.checked_out_at)continue;const index=Number(row.work_date.slice(5,7))-1;if(index<0||index>11)continue;const gross=(new Date(row.checked_out_at).getTime()-new Date(row.checked_in_at).getTime())/60000;const breaks=(row.attendance_breaks??[]).reduce((sum:number,b:any)=>sum+(b.ended_at?(new Date(b.ended_at).getTime()-new Date(b.started_at).getTime())/60000:0),0);months[index]!.attendance+=Math.max(0,gross-breaks);}
+for(let m=1;m<=12;m++){const inMonth=(t.data??[]).filter(x=>Number(x.entry_date.slice(5,7))===m);months[m-1]!.task=trackedMinutes(inMonth);}
+for(const row of f.data??[]){const i=Number(row.occurred_at.slice(5,7))-1;if(row.transaction_type==='income')months[i]!.income+=Number(row.amount);if(row.transaction_type==='expense')months[i]!.expenses+=Number(row.amount);}
+for(const row of s.data??[]){const i=Number(row.period_start.slice(5,7))-1;months[i]!.salary+=Number(row.net_amount);months[i]!.received+=(row.salary_payments??[]).filter((x:any)=>x.status==='confirmed').reduce((sum:number,x:any)=>sum+Number(x.amount),0);}}
+---
+<AppLayout title="Analytics · FTracking" section="Analytics">
+ <AnalyticsPanel client:load months={months} year={year} currency={currency} enabled={enabled}/>
+</AppLayout>

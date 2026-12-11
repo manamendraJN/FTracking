@@ -1,0 +1,18 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import ProjectsPanel from '@/components/ProjectsPanel';
+import {createSupabaseServerClient} from '@/lib/supabase';
+const supabase=createSupabaseServerClient(Astro.cookies,Astro.request);
+let projects:Array<{id:string;name:string;description:string|null;status:string;start_date:string|null;target_date:string|null;category_id:string|null}> = [];
+let categories:Array<{id:string;name:string}> = [];
+let tasks:Array<{project_id:string|null;status:string;estimated_minutes:number|null}> = [];
+let enabled=false;
+if(supabase){const {data:{user}}=await supabase.auth.getUser();if(!user)return Astro.redirect('/login');enabled=true;const [p,c,t]=await Promise.all([
+  supabase.from('projects').select('id,name,description,status,start_date,target_date,category_id').eq('user_id',user.id).order('created_at',{ascending:false}),
+  supabase.from('work_categories').select('id,name').eq('user_id',user.id).eq('is_active',true).order('name'),
+  supabase.from('tasks').select('project_id,status,estimated_minutes').eq('user_id',user.id),
+]);projects=p.data??[];categories=c.data??[];tasks=t.data??[];}
+---
+<AppLayout title="Projects · FTracking" section="Projects">
+ <ProjectsPanel client:load projects={projects} categories={categories} tasks={tasks} enabled={enabled}/>
+</AppLayout>

@@ -1,0 +1,22 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import SchedulePanel from '@/components/SchedulePanel';
+import { createSupabaseServerClient } from '@/lib/supabase';
+const supabase=createSupabaseServerClient(Astro.cookies,Astro.request);
+let events:Array<{id:string;title:string;description:string|null;starts_at:string;ends_at:string;status:string;category_id:string|null}> = [];
+let categories:Array<{id:string;name:string;color:string}> = [];
+let enabled=false;
+if(supabase){
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user)return Astro.redirect('/login');
+  enabled=true;
+  const [eventRows,categoryRows]=await Promise.all([
+    supabase.from('work_schedules').select('id,title,description,starts_at,ends_at,status,category_id').eq('user_id',user.id).order('starts_at',{ascending:true}).limit(100),
+    supabase.from('work_categories').select('id,name,color').eq('user_id',user.id).eq('is_active',true).order('name'),
+  ]);
+  events=eventRows.data??[];categories=categoryRows.data??[];
+}
+---
+<AppLayout title="Work schedule · FTracking" section="Work schedule">
+  <SchedulePanel client:load events={events} categories={categories} enabled={enabled}/>
+</AppLayout>
