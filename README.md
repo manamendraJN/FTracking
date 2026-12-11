@@ -156,9 +156,13 @@ The current implementation is a starting point rather than a public-production c
 
 Follow the step-by-step **Google Calendar setup** above. The `GOOGLE_TOKEN_ENCRYPTION_KEY` command is in section 5. Google credentials and tokens are server-side only; do not commit them or paste them into chat.
 
-## 8. Deploying
+## 8. Deploying to Vercel
 
-The project uses Astro's Node standalone adapter and needs a Node-compatible host. Set the Supabase variables in the host's server environment. Set Google variables only if you use Calendar sync. Set the production `site` value in `astro.config.mjs` and register the deployed Google callback URL. Build with `npm run build`; the host must run the generated Node server from `dist/server/entry.mjs` or use the host's Astro/Node deployment integration. See the [Astro Node adapter guide](https://docs.astro.build/en/guides/integrations-guide/node/).
+This project uses Astro's official Vercel adapter. Vercel runs the server-rendered pages and API routes as functions; keep the Vercel project root set to the repository root and do not set a custom output directory. See the [Astro Vercel adapter guide](https://docs.astro.build/en/guides/integrations-guide/vercel/).
+
+In Vercel, open **Project → Settings → Environment Variables** and add `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` for Production (and Preview if you use preview deployments). Use the Supabase project URL and publishable/legacy anon key. Add the `GOOGLE_*` server variables only when setting up Calendar sync. Never add a Supabase secret/service-role key. Redeploy after changing environment variables.
+
+The Vercel production project URL is used as the app's canonical site URL. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://f-tracking.vercel.app` and allow `https://f-tracking.vercel.app/api/auth/callback` as a redirect URL. Update these URLs if you later use a custom domain. For Google sign-in, register the Supabase provider callback as the Google OAuth client's redirect URI; for Calendar, register the app's `/api/google/callback` shown in Settings. See the [Vercel Astro deployment guide](https://vercel.com/docs/frameworks/frontend/astro).
 
 ## 9. Troubleshooting
 
