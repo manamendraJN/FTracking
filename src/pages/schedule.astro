@@ -4,19 +4,31 @@ import SchedulePanel from '@/components/SchedulePanel';
 import { createSupabaseServerClient } from '@/lib/supabase';
 const supabase=createSupabaseServerClient(Astro.cookies,Astro.request);
 let events:Array<{id:string;title:string;description:string|null;starts_at:string;ends_at:string;status:string;category_id:string|null}> = [];
+let googleEvents:Array<{id:string;title:string;description:string|null;starts_at:string;ends_at:string;sync_status:string}> = [];
 let categories:Array<{id:string;name:string;color:string}> = [];
 let enabled=false;
+let googleConnected=false;
+let lastGoogleSync:string|null=null;
 if(supabase){
   const {data:{user}}=await supabase.auth.getUser();
   if(!user)return Astro.redirect('/login');
   enabled=true;
-  const [eventRows,categoryRows]=await Promise.all([
+  const [eventRows,categoryRows,integrationResult]=await Promise.all([
     supabase.from('work_schedules').select('id,title,description,starts_at,ends_at,status,category_id').eq('user_id',user.id).order('starts_at',{ascending:true}).limit(100),
     supabase.from('work_categories').select('id,name,color').eq('user_id',user.id).eq('is_active',true).order('name'),
+    supabase.from('calendar_integrations').select('id,status,last_synced_at').eq('user_id',user.id).eq('provider','google').maybeSingle(),
   ]);
   events=eventRows.data??[];categories=categoryRows.data??[];
+  googleConnected=integrationResult.data?.status==='connected';
+  lastGoogleSync=integrationResult.data?.last_synced_at??null;
+  if(googleConnected&&integrationResult.data){
+    const from=new Date(Date.now()-30*86400000).toISOString();
+    const to=new Date(Date.now()+90*86400000).toISOString();
+    const {data}=await supabase.from('calendar_events').select('id,title,description,starts_at,ends_at,sync_status').eq('user_id',user.id).eq('integration_id',integrationResult.data.id).eq('source','google').gte('starts_at',from).lt('starts_at',to).order('starts_at',{ascending:true}).limit(2500);
+    googleEvents=data??[];
+  }
 }
 ---
 <AppLayout title="Work schedule · FTracking" section="Work schedule">
-  <SchedulePanel client:load events={events} categories={categories} enabled={enabled}/>
+  <SchedulePanel client:load events={events} categories={categories} enabled={enabled} googleEvents={googleEvents} googleConnected={googleConnected} lastGoogleSync={lastGoogleSync}/>
 </AppLayout>

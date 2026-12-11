@@ -4,15 +4,15 @@ import SettingsPanel from '@/components/SettingsPanel';
 import {createSupabaseServerClient} from '@/lib/supabase';
 import {googleConfig,googleRedirectUri} from '@/lib/google-calendar';
 const supabase=createSupabaseServerClient(Astro.cookies,Astro.request);
-let profile:any=null;let preferences:Record<string,any>={};let categories:Array<any>=[];let google:any=null;let enabled=false;let calendarConfigured=false;
+let profile:any=null;let preferences:Record<string,any>={};let categories:Array<any>=[];let google:any=null;let calendarErrors:Array<any>=[];let enabled=false;let calendarConfigured=false;
 try{googleConfig();calendarConfigured=true;}catch{}
 if(supabase){const {data:{user}}=await supabase.auth.getUser();if(!user)return Astro.redirect('/login');enabled=true;const [p,s,c,g]=await Promise.all([
  supabase.from('profiles').select('id,display_name,timezone,currency').eq('id',user.id).maybeSingle(),
  supabase.from('user_settings').select('preferences').eq('user_id',user.id).maybeSingle(),
  supabase.from('work_categories').select('id,name,description,color,is_active').eq('user_id',user.id).order('name'),
  supabase.from('calendar_integrations').select('id,provider,calendar_id,status,last_synced_at,settings').eq('user_id',user.id).eq('provider','google').maybeSingle(),
-]);profile=p.data;preferences=s.data?.preferences??{};categories=c.data??[];google=g.data;}
+]);profile=p.data;preferences=s.data?.preferences??{};categories=c.data??[];google=g.data;if(google?.id){const {data}=await supabase.from('calendar_events').select('id,title,sync_error,updated_at').eq('user_id',user.id).eq('integration_id',google.id).eq('source','internal').eq('sync_status','error').order('updated_at',{ascending:false}).limit(10);calendarErrors=data??[];}}
 ---
 <AppLayout title="Settings · FTracking" section="Settings">
- <SettingsPanel client:load profile={profile} preferences={preferences} categories={categories} google={google?{provider:google.provider,status:google.status,calendar_id:google.calendar_id,last_synced_at:google.last_synced_at}:null} calendarNotice={Astro.url.searchParams.get('calendar')??''} callbackUri={googleRedirectUri(Astro.url.origin)} calendarConfigured={calendarConfigured} enabled={enabled}/>
+ <SettingsPanel client:load profile={profile} preferences={preferences} categories={categories} google={google?{provider:google.provider,status:google.status,calendar_id:google.calendar_id,last_synced_at:google.last_synced_at}:null} calendarErrors={calendarErrors} calendarNotice={Astro.url.searchParams.get('calendar')??''} callbackUri={googleRedirectUri(Astro.url.origin)} calendarConfigured={calendarConfigured} enabled={enabled}/>
 </AppLayout>
