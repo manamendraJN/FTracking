@@ -18,7 +18,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const today = colomboDate(now);
 
   if (body.action === 'check-in' || body.action === 'resume') {
-    const { data: active, error: activeError } = await supabase.from('attendance_records').select('id').eq('user_id', user.id).is('checked_out_at', null).order('checked_in_at', { ascending: false }).limit(1).maybeSingle();
+    const { data: active, error: activeError } = await supabase.from('attendance_records').select('id').eq('user_id', user.id).eq('work_date', today).is('checked_out_at', null).order('checked_in_at', { ascending: false }).limit(1).maybeSingle();
     if (activeError) return dbFailure(activeError, 'Unable to check current attendance.');
     if (active) return Response.json({ error: 'You already have an open attendance session. Check out that session first.' }, { status: 409 });
 
@@ -49,7 +49,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
 
   if (body.action === 'check-out') {
-    const { data: active, error: activeError } = await supabase.from('attendance_records').select('id').eq('user_id', user.id).is('checked_out_at', null).order('checked_in_at', { ascending: false }).limit(1).maybeSingle();
+    const { data: active, error: activeError } = await supabase.from('attendance_records').select('id').eq('user_id', user.id).eq('work_date', today).is('checked_out_at', null).order('checked_in_at', { ascending: false }).limit(1).maybeSingle();
     if (activeError) return dbFailure(activeError, 'Unable to find the active attendance session.');
     if (!active) return Response.json({ error: 'There is no active work session to check out.' }, { status: 409 });
     const { data, error } = await supabase.from('attendance_records').update({ checked_out_at: now.toISOString(), status: 'completed' }).eq('id', active.id).eq('user_id', user.id).is('checked_out_at', null).select(attendanceSelect).single();

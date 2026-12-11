@@ -19,7 +19,7 @@ if (supabase) {
     const nextMonthIso = `${nextMonthStart}T00:00:00+05:30`;
     const [attendance, openAttendance, tasks, schedules, monthAttendance, timeEntries, salaryRecords, transactions, profile] = await Promise.all([
       supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at').eq('user_id', user.id).eq('work_date', day).order('checked_in_at',{ascending:false}).limit(1).maybeSingle(),
-      supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at').eq('user_id',user.id).is('checked_out_at',null).order('checked_in_at',{ascending:false}).limit(1).maybeSingle(),
+      supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at').eq('user_id',user.id).eq('work_date',day).is('checked_out_at',null).order('checked_in_at',{ascending:false}).limit(1).maybeSingle(),
       supabase.from('tasks').select('id,title,status,priority,due_date').eq('user_id',user.id).not('status','in','("completed","cancelled")').order('due_date',{ascending:true}).limit(5),
       supabase.from('work_schedules').select('id,title,starts_at,ends_at,category:work_categories(name)').eq('user_id',user.id).gte('starts_at',`${day}T00:00:00`).lt('starts_at',`${day}T23:59:59`).order('starts_at').limit(4),
       supabase.from('attendance_records').select('work_date,checked_in_at,checked_out_at,attendance_breaks(started_at,ended_at)').eq('user_id',user.id).gte('work_date',monthStart).lt('work_date',nextMonthStart),

@@ -31,7 +31,7 @@ Use the SQL Editor so you can run each short file separately. Do not paste the e
 1. In the Dashboard, open **SQL Editor** and create a new query.
 2. Open `supabase/manual/01-core-work.sql`, copy its full contents, paste them into the editor, and run it. Wait for success before continuing.
 3. Repeat for `02-leave-salary.sql`, `03-finance.sql`, `04-security-policies.sql`, and `05-user-seeds-indexes.sql`, in that exact order. Run one file per query.
-4. Then run `supabase/migrations/202612100002_leave_policy_defaults.sql`, followed by `202612100004_authenticated_table_grants.sql`, `202612100005_leave_type_paid_status_nullable.sql`, `202612100006_salary_profiles_updated_at.sql`, and `202612100007_remove_google_calendar.sql`, one at a time. Skip `202612100003_calendar_schedule_unique.sql`; it is a legacy migration for the removed Calendar feature.
+4. Then run `supabase/migrations/202612100002_leave_policy_defaults.sql`, followed by `202612100004_authenticated_table_grants.sql`, `202612100005_leave_type_paid_status_nullable.sql`, `202612100006_salary_profiles_updated_at.sql`, `202612100007_remove_google_calendar.sql`, and `202612100008_attendance_open_session_per_day.sql`, one at a time. Skip `202612100003_calendar_schedule_unique.sql`; it is a legacy migration for the removed Calendar feature.
 5. The SQL Editor may display a general warning about table creation or RLS. These project scripts enable RLS. Choose **Run and enable RLS**. Do not choose **Run without RLS**.
 
 The five manual files create the tables, row-level security policies, user defaults, and authenticated-user table grants. Run the listed migrations after the manual files.
@@ -42,6 +42,7 @@ The five manual files create the tables, row-level security policies, user defau
 - If the app shows PostgreSQL `42501` permission errors for FTracking tables, run only `supabase/migrations/202612100004_authenticated_table_grants.sql` in SQL Editor. It grants table privileges to the signed-in `authenticated` role; RLS remains enabled and still limits records to your user.
 - If default leave-type setup reports that `leave_types.is_paid` violates a not-null constraint, run `supabase/migrations/202612100005_leave_type_paid_status_nullable.sql` in SQL Editor, then retry **Add default types**. It preserves existing rows and allows paid status to stay unconfigured.
 - If restore stops at `salary_profiles` with `record "new" has no field "updated_at"`, run `supabase/migrations/202612100006_salary_profiles_updated_at.sql` in SQL Editor, then retry the same backup. Earlier restored sections are safe to retry.
+- To allow a new check-in each day even when a previous day's session was left open, run `supabase/migrations/202612100008_attendance_open_session_per_day.sql` in SQL Editor.
 - If an earlier schema query failed or was cut off, the database may have only some tables or old table definitions. `CREATE TABLE IF NOT EXISTS` does not repair an existing table with missing columns or constraints. Keep the current project intact and inspect the actual database error before applying a repair. For a clean setup, create a second Supabase project and follow the new-project steps above.
 - Apply only new numbered migrations when updating a working database. Do not replay the base chunks against an existing installation.
 

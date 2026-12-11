@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowUpRight, CalendarDays, CircleDollarSign, Clock3, Plus, Sparkles, Wallet, BriefcaseBusiness, CheckCircle2 } from 'lucide-react';
 
 type Attendance = { work_date:string; checked_in_at: string; checked_out_at: string | null } | null;
@@ -13,6 +13,7 @@ const money = new Intl.NumberFormat('en-LK',{style:'currency',currency:'LKR',max
 const hours = (minutes:number) => `${Math.floor(minutes/60)}h ${Math.floor(minutes%60)}m`;
 
 export default function Dashboard({ data }: Props) {
+  useEffect(()=>{const initialDay=todayInColombo();const timer=window.setInterval(()=>{if(todayInColombo()!==initialDay)window.location.reload();},30_000);return()=>window.clearInterval(timer);},[]);
   const [attendance,setAttendance] = useState(data.attendance);
   const [completedWorkdays,setCompletedWorkdays] = useState(data.month.completedWorkdays);
   const [todayAlreadyCounted,setTodayAlreadyCounted] = useState(data.month.todayAlreadyCounted);

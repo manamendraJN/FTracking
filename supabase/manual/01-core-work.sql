@@ -57,7 +57,7 @@ create table if not exists public.attendance_records (
   created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   check(checked_out_at is null or checked_out_at >= checked_in_at), unique(id,user_id)
 );
-create unique index if not exists attendance_one_open_session_per_user on public.attendance_records(user_id) where checked_out_at is null;
+create unique index if not exists attendance_one_open_session_per_day on public.attendance_records(user_id,work_date) where checked_out_at is null;
 create index if not exists attendance_user_date_idx on public.attendance_records(user_id,work_date desc);
 create table if not exists public.attendance_breaks (
   id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
