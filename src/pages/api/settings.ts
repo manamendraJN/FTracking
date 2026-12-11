@@ -1,6 +1,6 @@
 import type {APIRoute} from 'astro';
 import {createSupabaseServerClient} from '@/lib/supabase';
-const allowedNotifications=['schedule_reminders','task_deadlines','attendance_reminders','leave_updates','salary_reminders','calendar_errors'];
+const allowedNotifications=['schedule_reminders','task_deadlines','attendance_reminders','leave_updates','salary_reminders'];
 export const POST:APIRoute=async({request,cookies})=>{
  const supabase=createSupabaseServerClient(cookies,request);if(!supabase)return Response.json({error:'Supabase is not configured.'},{status:503});
  const {data:{user}}=await supabase.auth.getUser();if(!user)return Response.json({error:'Sign in to change settings.'},{status:401});

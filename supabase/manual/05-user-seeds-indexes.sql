@@ -54,7 +54,7 @@ create index if not exists transactions_user_date_idx on public.financial_transa
 -- Table privileges allow authenticated clients to reach RLS policies; RLS still scopes rows to auth.uid().
 grant usage on schema public to authenticated;
 do $$ declare t text; begin
-  foreach t in array array['profiles','user_settings','work_categories','projects','tasks','work_schedules','attendance_records','attendance_breaks','task_time_entries','leave_policies','leave_types','leave_applications','leave_balances','salary_profiles','salary_allowances','salary_deductions','overtime_rules','salary_records','salary_payments','financial_categories','allocation_rules','monthly_allocations','financial_transactions','calendar_integrations','calendar_events','notifications','audit_logs'] loop
+  foreach t in array array['profiles','user_settings','work_categories','projects','tasks','work_schedules','attendance_records','attendance_breaks','task_time_entries','leave_policies','leave_types','leave_applications','leave_balances','salary_profiles','salary_allowances','salary_deductions','overtime_rules','salary_records','salary_payments','financial_categories','allocation_rules','monthly_allocations','financial_transactions','notifications','audit_logs'] loop
     execute format('grant select, insert, update, delete on table public.%I to authenticated', t);
   end loop;
 end $$;

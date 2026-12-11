@@ -1,6 +1,6 @@
 # FTracking
 
-FTracking is a private, personal work and money tracker built with Astro SSR, React, TypeScript, Tailwind CSS, and Supabase. It does not connect to an employer or require company access. Google Calendar sync is optional and connects to your own Google account.
+FTracking is a private, personal work and money tracker built with Astro SSR, React, TypeScript, Tailwind CSS, and Supabase. It does not connect to an employer or require company access. Google sign-in is optional; FTracking does not integrate with Google Calendar.
 
 This guide covers a clean setup while keeping any existing Supabase project and data intact. If you want a completely clean start, create a **new Supabase project** and leave the old one untouched until you have confirmed the new one works.
 
@@ -30,11 +30,11 @@ Use the SQL Editor so you can run each short file separately. Do not paste the e
 
 1. In the Dashboard, open **SQL Editor** and create a new query.
 2. Open `supabase/manual/01-core-work.sql`, copy its full contents, paste them into the editor, and run it. Wait for success before continuing.
-3. Repeat for `02-leave-salary.sql`, `03-finance-calendar.sql`, `04-security-policies.sql`, and `05-user-seeds-indexes.sql`, in that exact order. Run one file per query.
-4. Then run `supabase/migrations/202612100002_leave_policy_defaults.sql`, followed by `202612100003_calendar_schedule_unique.sql`, `202612100004_authenticated_table_grants.sql`, `202612100005_leave_type_paid_status_nullable.sql`, and `202612100006_salary_profiles_updated_at.sql`, one at a time.
+3. Repeat for `02-leave-salary.sql`, `03-finance.sql`, `04-security-policies.sql`, and `05-user-seeds-indexes.sql`, in that exact order. Run one file per query.
+4. Then run `supabase/migrations/202612100002_leave_policy_defaults.sql`, followed by `202612100004_authenticated_table_grants.sql`, `202612100005_leave_type_paid_status_nullable.sql`, `202612100006_salary_profiles_updated_at.sql`, and `202612100007_remove_google_calendar.sql`, one at a time. Skip `202612100003_calendar_schedule_unique.sql`; it is a legacy migration for the removed Calendar feature.
 5. The SQL Editor may display a general warning about table creation or RLS. These project scripts enable RLS. Choose **Run and enable RLS**. Do not choose **Run without RLS**.
 
-The five manual files together are the base schema (`202612100001_initial_schema.sql`). They create the tables, row-level security policies, user defaults, and authenticated-user table grants. Migrations 002–004 apply additional fixes in order.
+The five manual files create the tables, row-level security policies, user defaults, and authenticated-user table grants. Run the listed migrations after the manual files.
 
 ### If this Supabase project already has FTracking data
 
@@ -58,7 +58,7 @@ Do not enable public sign-ups unless you specifically want anyone to be able to 
 
 ### Optional Google sign-in
 
-Google sign-in is separate from Google Calendar access. FTracking uses Supabase Auth for the login and the login session; Calendar permission is a second, optional connection.
+FTracking uses Supabase Auth for login and session management. Google sign-in is an optional login provider configured through Supabase Auth.
 
 1. In Google Cloud, create a **Web application** OAuth client for sign-in.
 2. Add the app origin under **Authorized JavaScript origins** (for example `http://localhost:4321` during local development and your deployed HTTPS origin in production).
@@ -67,7 +67,7 @@ Google sign-in is separate from Google Calendar access. FTracking uses Supabase 
 5. In Supabase **Authentication → URL Configuration**, set the Site URL to the deployed app URL and add these redirect URLs: `http://localhost:4321/api/auth/callback` and `https://your-domain.example/api/auth/callback`.
 6. Enable user sign-ups in Supabase only if people should be able to create new FTracking accounts themselves. When sign-ups are disabled, Google sign-in is available only to users who already have an Auth account.
 
-The FTracking sign-in button uses a server-side PKCE flow. For multiple users, configure this provider once in Supabase; each user signs in with their own Google account. On mobile web, the same callback flow works in the browser. Native Android/iOS apps require native-specific OAuth clients and flows. Keep the sign-in client separate from the optional Calendar client so each integration can request only its own scopes.
+The FTracking sign-in button uses Supabase Auth. For multiple users, configure this provider once in Supabase; each user signs in with their own Google account. On mobile web, the same callback flow works in the browser. Native Android/iOS apps require native-specific OAuth clients and flows.
 
 ### Session timeout and browser security
 
@@ -88,11 +88,6 @@ Open `.env` and enter the values from your Supabase project:
 PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 PUBLIC_SUPABASE_ANON_KEY=your-publishable-or-legacy-anon-key
 
-# Leave these empty unless you set up Google Calendar sync.
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_TOKEN_ENCRYPTION_KEY=
-GOOGLE_REDIRECT_URI=
 ```
 
 Do not add quotes around the values. Never put a Supabase secret/service-role key in this file. `.env` is ignored by Git and must stay private. Restart the dev server after changing environment variables.
@@ -131,40 +126,22 @@ npm run build
 2. To restore, choose the backup JSON file and click **Restore backup**. The app merges records into the currently signed-in account: matching record IDs are updated, and records not present in the backup are left as they are. Restore the same backup again if an interrupted restore needs to be retried.
 3. Enable **Automatic daily backup** to download at most one backup per Sri Lanka calendar day when you open FTracking in that browser. Turn it off from the same switch. The setting is local to that browser and account.
 
-Automatic backup is free and uses your browser's downloads; no paid storage or cloud service is used. It cannot run while the browser is closed, and browser download settings may ask you to allow repeated downloads. Keep a copy outside the computer if you need protection from device loss. Restore does not include login credentials or Google Calendar OAuth tokens; reconnect Google Calendar after restoring. The app's schema and database setup are not included in the JSON archive, so install the schema first when restoring into a new Supabase project.
+Automatic backup is free and uses your browser's downloads; no paid storage or cloud service is used. It cannot run while the browser is closed, and browser download settings may ask you to allow repeated downloads. Keep a copy outside the computer if you need protection from device loss. The app's schema and database setup are not included in the JSON archive, so install the schema first when restoring into a new Supabase project.
 
 ### Configure notifications
 
 1. Open **Settings → In-app notification settings**, choose the reminder types you want, then click **Save notification settings**.
-2. Open **Notifications → Open inbox** to see the reminders. These are in-app cards only; this app does not send email, SMS, or browser push notifications. Task due dates, upcoming schedules, outstanding salary, and open attendance are calculated when you load the inbox. Leave updates, payment status changes, and Calendar sync errors are saved as inbox entries when their setting is enabled.
+2. Open **Notifications → Open inbox** to see the reminders. These are in-app cards only; this app does not send email, SMS, or browser push notifications. Task due dates, upcoming schedules, outstanding salary, and open attendance are calculated when you load the inbox. Leave updates, payment status changes, are saved as inbox entries when their setting is enabled.
 
-### Google Calendar setup
-
-1. In Google Cloud Console, create/select a personal project and enable **Google Calendar API**.
-2. Configure the OAuth consent screen with an app name and support email. If the app is in **Testing**, add the same Google account you will connect as a test user.
-3. Create an OAuth client with application type **Web application**. In **Authorized redirect URIs**, paste the exact callback shown in **FTracking → Settings → Google Calendar**. Local development normally uses `http://localhost:4321/api/google/callback`; use the displayed HTTPS callback for your deployed app. Google requires an exact match.
-4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_TOKEN_ENCRYPTION_KEY` in the server environment. Generate the encryption key with the Node command below. Set `GOOGLE_REDIRECT_URI` only when the actual public callback differs from the app origin's default callback. Restart the server after changing environment variables.
-5. Sign in to FTracking, choose **Connect Google Calendar**, sign into the same Google account, and approve access. Return to Settings and choose **Sync now**.
-
-Sync is manual: it does not run in the background. It sends FTracking schedules in a rolling window (30 days back through 90 days ahead) to the primary Google Calendar. Google events in that same window are saved as linked Calendar records and shown read-only under **Work schedule**; they do not become editable FTracking work schedules. The integration uses Google's OAuth web-server flow with offline access so it can refresh credentials, and requires the exact registered redirect URI. See Google's [OAuth web-server guide](https://developers.google.com/identity/protocols/oauth2/web-server) and [Calendar API authorization scopes](https://developers.google.com/workspace/calendar/api/auth).
-
-For a hosted multi-user app, the app owner configures one shared OAuth web client and server secrets for the deployment. Each signed-in FTracking account then connects its own Google account; its encrypted credentials are stored against that FTracking user's record. A user does not need access to Google Cloud or the server environment. On a phone using the mobile website, they sign into the same FTracking account and its connection is available there. A native Android/iOS app would need platform-specific OAuth clients and a native OAuth flow.
-
-The current implementation is a starting point rather than a public-production calendar integration: sync is manual. Before opening this to general users, the owner needs a verified production setup, an owned HTTPS domain, public privacy/terms information as required, review of Google's scope verification for the requested Calendar access, and a tested recovery flow for revoked tokens. The current app requests `calendar.events`, which can view and edit events on all calendars the user can access; reduce it to the narrowest scope that still supports the intended feature before requesting public verification. Google's policy requires production projects to follow its verification rules for sensitive/restricted scopes and requires secure owned domains for public OAuth apps.
-
-## 7. Optional Google Calendar setup
-
-Follow the step-by-step **Google Calendar setup** above. The `GOOGLE_TOKEN_ENCRYPTION_KEY` command is in section 5. Google credentials and tokens are server-side only; do not commit them or paste them into chat.
-
-## 8. Deploying to Vercel
+## 7. Deploying to Vercel
 
 This project uses Astro's official Vercel adapter. Vercel runs the server-rendered pages and API routes as functions; keep the Vercel project root set to the repository root and do not set a custom output directory. See the [Astro Vercel adapter guide](https://docs.astro.build/en/guides/integrations-guide/vercel/).
 
-In Vercel, open **Project → Settings → Environment Variables** and add `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` for Production (and Preview if you use preview deployments). Use the Supabase project URL and publishable/legacy anon key. Add the `GOOGLE_*` server variables only when setting up Calendar sync. Never add a Supabase secret/service-role key. Redeploy after changing environment variables.
+In Vercel, open **Project → Settings → Environment Variables** and add `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` for Production (and Preview if you use preview deployments). Use the Supabase project URL and publishable/legacy anon key. Never add a Supabase secret/service-role key. Redeploy after changing environment variables.
 
-The Vercel production project URL is used as the app's canonical site URL. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://f-tracking.vercel.app` and allow `https://f-tracking.vercel.app/api/auth/callback` as a redirect URL. Update these URLs if you later use a custom domain. For Google sign-in, register the Supabase provider callback as the Google OAuth client's redirect URI; for Calendar, register the app's `/api/google/callback` shown in Settings. See the [Vercel Astro deployment guide](https://vercel.com/docs/frameworks/frontend/astro).
+The Vercel production project URL is used as the app's canonical site URL. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://f-tracking.vercel.app` and allow `https://f-tracking.vercel.app/api/auth/callback` as a redirect URL. Update these URLs if you later use a custom domain. For Google sign-in, register the Supabase provider callback as the Google OAuth client's redirect URI. See the [Vercel Astro deployment guide](https://vercel.com/docs/frameworks/frontend/astro).
 
-## 9. Troubleshooting
+## 8. Troubleshooting
 
 | Message | What to do |
 | --- | --- |
@@ -176,10 +153,10 @@ The Vercel production project URL is used as the app's canonical site URL. In Su
 | Allowance not included in a salary result | Check the item's effective date against the calculated period, then recalculate an unfinalized period. |
 | Supabase not configured | Check the URL and publishable/anon key in `.env`, then restart `npm run dev`. |
 
-Do not share your Supabase database password, API secret key, Google client secret, or encryption key when asking for help. The app uses a publishable/anon key with the signed-in user's session; RLS is what scopes the user's records.
+Do not share your Supabase database password, API secret key,  when asking for help. The app uses a publishable/anon key with the signed-in user's session; RLS is what scopes the user's records.
 
 ## Implemented modules and limits
 
-The current application includes dashboard, attendance and manual attendance entry, schedules, tasks and timers, projects, leave, salary profiles/allowances/deductions/payments, finances and allocations, analytics, reports with CSV/JSON export, settings, notifications, and optional Google Calendar sync. Attendance duration and task-tracked time are separate.
+The current application includes dashboard, attendance and manual attendance entry, schedules, tasks and timers, projects, leave, salary profiles/allowances/deductions/payments, finances and allocations, analytics, reports with CSV/JSON export, settings, notifications, and . Attendance duration and task-tracked time are separate.
 
 Follow-up items include editing/correcting existing attendance records with a full audit workflow, leave document uploads, PDF/XLSX exports, and broader configurable payroll rules. Salary calculations are personal estimates based only on the values you enter; verify them before relying on them.

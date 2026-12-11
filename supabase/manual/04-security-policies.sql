@@ -21,13 +21,11 @@ alter table public.financial_categories enable row level security;
 alter table public.allocation_rules enable row level security;
 alter table public.monthly_allocations enable row level security;
 alter table public.financial_transactions enable row level security;
-alter table public.calendar_integrations enable row level security;
-alter table public.calendar_events enable row level security;
 alter table public.notifications enable row level security;
 alter table public.audit_logs enable row level security;
 
 do $$ declare t text; p text; begin
-  foreach t in array array['profiles','user_settings','work_categories','projects','tasks','work_schedules','attendance_records','attendance_breaks','task_time_entries','leave_policies','leave_types','leave_applications','leave_balances','salary_profiles','salary_allowances','salary_deductions','overtime_rules','salary_records','salary_payments','financial_categories','allocation_rules','monthly_allocations','financial_transactions','calendar_integrations','calendar_events','notifications','audit_logs'] loop
+  foreach t in array array['profiles','user_settings','work_categories','projects','tasks','work_schedules','attendance_records','attendance_breaks','task_time_entries','leave_policies','leave_types','leave_applications','leave_balances','salary_profiles','salary_allowances','salary_deductions','overtime_rules','salary_records','salary_payments','financial_categories','allocation_rules','monthly_allocations','financial_transactions','notifications','audit_logs'] loop
     p := t || '_owner_all';
     if not exists (select 1 from pg_policies where schemaname='public' and tablename=t and policyname=p) then
       if t = 'profiles' then
@@ -40,7 +38,7 @@ do $$ declare t text; p text; begin
 end $$;
 
 do $$ declare t text; begin
-  foreach t in array array['profiles','user_settings','projects','tasks','work_schedules','attendance_records','salary_profiles','salary_records','calendar_events'] loop
+  foreach t in array array['profiles','user_settings','projects','tasks','work_schedules','attendance_records','salary_profiles','salary_records'] loop
     if not exists (select 1 from pg_trigger where tgname = t || '_set_updated_at' and not tgisinternal) then
       execute format('create trigger %I before update on public.%I for each row execute function public.set_updated_at()', t || '_set_updated_at', t);
     end if;

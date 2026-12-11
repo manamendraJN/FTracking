@@ -9,7 +9,7 @@ const tables=[
  ['leave_policies','leave_policies'],['leave_types','leave_types'],['leave_applications','leave_applications'],['leave_balances','leave_balances'],
  ['salary_profiles','salary_profiles'],['salary_allowances','salary_allowances'],['salary_deductions','salary_deductions'],['overtime_rules','overtime_rules'],['salary_records','salary_records'],['salary_payments','salary_payments'],
  ['financial_categories','financial_categories'],['allocation_rules','allocation_rules'],['monthly_allocations','monthly_allocations'],['transactions','financial_transactions'],
- ['calendar_integrations','calendar_integrations'],['calendar_events','calendar_events'],['notifications','notifications'],['audit_logs','audit_logs'],
+ ['notifications','notifications'],['audit_logs','audit_logs'],
 ] as const;
 const isObject=(value:unknown):value is Record<string,any>=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
 
@@ -30,12 +30,11 @@ export const POST:APIRoute=async({request,cookies})=>{
  for(const [key,table] of tables){
   const rows=(records[key] as Array<Record<string,any>>|undefined)??[];if(!rows.length)continue;
   const sanitized=rows.map(row=>{
-   if(key==='calendar_integrations')return {id:row.id,user_id:user.id,provider:row.provider??'google',calendar_id:row.calendar_id??null,status:'disconnected',last_synced_at:null,settings:{}};
    return {...row,user_id:user.id};
   });
   const {error}=await supabase.from(table).upsert(sanitized,{onConflict:'id'});
   if(error)return Response.json({error:databaseError(error,`Restore stopped at ${key}. Earlier sections may already have been restored; retrying this same backup is safe.`),restored:counts},{status:400});
   counts[key]=rows.length;
  }
- return Response.json({ok:true,restored:counts,message:'Backup data was merged. Existing records not in the file were left untouched. Google Calendar must be connected again.'});
+ return Response.json({ok:true,restored:counts,message:'Backup data was merged. Existing records not in the file were left untouched.'});
 };

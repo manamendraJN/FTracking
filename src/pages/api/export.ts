@@ -11,9 +11,7 @@ const backupSpecs=[
  ['leave_policies','leave_policies','*'],['leave_types','leave_types','*'],['leave_applications','leave_applications','*'],['leave_balances','leave_balances','*'],
  ['salary_profiles','salary_profiles','*'],['salary_allowances','salary_allowances','*'],['salary_deductions','salary_deductions','*'],['overtime_rules','overtime_rules','*'],['salary_records','salary_records','*'],['salary_payments','salary_payments','*'],
  ['financial_categories','financial_categories','*'],['allocation_rules','allocation_rules','*'],['monthly_allocations','monthly_allocations','*'],['transactions','financial_transactions','*'],
- // OAuth tokens are intentionally excluded from a downloadable backup.
- ['calendar_integrations','calendar_integrations','id,provider,calendar_id,status,last_synced_at,created_at'],
- ['calendar_events','calendar_events','*'],['notifications','notifications','*'],['audit_logs','audit_logs','*'],
+ ['notifications','notifications','*'],['audit_logs','audit_logs','*'],
 ] as const;
 
 export const GET:APIRoute=async({url,cookies,request})=>{
